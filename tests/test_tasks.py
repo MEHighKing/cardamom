@@ -24,6 +24,13 @@ class TasksTest(unittest.TestCase):
         self.assertEqual([c["id"] for c in others], ["c3", "c4"])
         self.assertEqual(split(cards, "")[0], [])
 
+    def test_greyed_out_line_comes_back(self):
+        # KDE's panel only applies the properties it's sent, on top of the old ones.
+        shown = dict(MenuItem("New Card…", None, key="new-card").properties())
+        self.assertFalse(shown["enabled"].unpack())
+        shown.update(MenuItem("New Card…", print, key="new-card").properties())
+        self.assertTrue(shown["enabled"].unpack())
+
     def test_menu(self):
         items, summary = self.menu([card(1, "Working", "One\nline"), card(2, "Editing")])
         self.assertEqual(summary, "1 task in Working")

@@ -78,11 +78,12 @@ class MenuItem:
         if not self.label:
             return {"type": GLib.Variant("s", "separator")}
         # An underscore marks a shortcut letter, so a real one is doubled.
-        found = {"label": GLib.Variant("s", self.label.replace("_", "__"))}
+        # "enabled" is always sent: KDE keeps a line's old state when it's left out,
+        # so a line that was greyed out once would stay that way.
+        found = {"label": GLib.Variant("s", self.label.replace("_", "__")),
+                 "enabled": GLib.Variant("b", bool(self.children or self.action))}
         if self.children:
             found["children-display"] = GLib.Variant("s", "submenu")
-        elif not self.action:
-            found["enabled"] = GLib.Variant("b", False)
         return found
 
 
