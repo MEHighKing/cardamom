@@ -322,6 +322,14 @@ class Client:
         except ValueError:
             return None
 
+    def create_card(self, slug, board_id, title, description, key):
+        """Returns the new card. Fizzy always starts it in "Maybe?"."""
+        card = self._send("POST", slug, f"boards/{board_id}/cards",
+                          {"card": {"title": title, "description": description}}, key)
+        if not card or "number" not in card:
+            raise ApiError(0, "Fizzy didn’t confirm the new card. Check the board before trying again.")
+        return card
+
     def update_card(self, slug, number, **fields):
         return self._send("PUT", slug, f"cards/{number}", {"card": fields})
 

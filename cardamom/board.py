@@ -10,7 +10,7 @@ COLUMN_WIDTH = 300
 
 
 class Column(Gtk.Box):
-    def __init__(self, column_id, title, tone, load, images, on_open, on_error):
+    def __init__(self, column_id, title, tone, load, images, on_open, on_error, on_add=None):
         super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=10,
                          width_request=COLUMN_WIDTH, hexpand=False,
                          css_classes=[f"tone-{tone}"])
@@ -30,6 +30,13 @@ class Column(Gtk.Box):
                                 ellipsize=Pango.EllipsizeMode.END, tooltip_text=title))
         self._count = Gtk.Label(css_classes=["column-count"])
         header.append(self._count)
+        self._add_button = None
+        if on_add:
+            self._add_button = Gtk.Button(
+                icon_name="list-add-symbolic", tooltip_text=f"New Card in {title}",
+                css_classes=["flat", "circular", "column-add"], valign=Gtk.Align.CENTER)
+            self._add_button.connect("clicked", lambda _b: on_add(column_id))
+            header.append(self._add_button)
         self.append(header)
 
         self._list = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE,
@@ -48,6 +55,10 @@ class Column(Gtk.Box):
             body.append(child)
         self.append(Gtk.ScrolledWindow(child=body, vexpand=True, propagate_natural_width=False,
                                        hscrollbar_policy=Gtk.PolicyType.NEVER))
+
+    def set_editable(self, editable):
+        if self._add_button:
+            self._add_button.set_visible(editable)
 
     def show_page(self, page):
         # An unchanged column keeps its scroll position and any extra pages.
@@ -174,7 +185,7 @@ def age(stamp, now=None):
 class BoardView(Gtk.ScrolledWindow):
     """One board: Fizzy's built-in columns around the board's own."""
 
-    def __init__(self, client, slug, board, images, on_open, on_error):
+    def __init__(self, client, slug, board, images, on_open, on_error, on_add):
         super().__init__(vscrollbar_policy=Gtk.PolicyType.NEVER, hexpand=True, vexpand=True)
         self.board = board
         self._client = client
@@ -182,6 +193,7 @@ class BoardView(Gtk.ScrolledWindow):
         self.images = images
         self._on_open = on_open
         self._on_error = on_error
+        self._on_add = on_add
         self._row = Gtk.Box(spacing=14, css_classes=["board"])
         self._activity = None
         self.shape = []  # (column ID, title, tone), left to right
@@ -226,12 +238,18 @@ class BoardView(Gtk.ScrolledWindow):
             dismantle(column)
         self._columns = [
             Column(column_id, title, tone, self._client.next_cards, self.images,
-                   self._on_open, self._on_error)
+                   self._on_open, self._on_error,
+                   None if column_id in ("not_now", "closed") else self._on_add)
             for column_id, title, tone in shape
         ]
         for column in self._columns:
             self._row.append(column)
+        self.update_read_only()
         self.mark_open(self._open_number)
+
+    def update_read_only(self):
+        for column in self._columns:
+            column.set_editable(not self._client.read_only)
 
     def mark_open(self, number):
         self._open_number = number

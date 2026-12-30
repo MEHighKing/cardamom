@@ -184,6 +184,11 @@ class Editor(Gtk.Box):
 
     # -- mentions ---------------------------------------------------------
 
+    def forget_people(self):
+        """The card moved to another board, where other people can be mentioned."""
+        self._people = None
+        self._list.remove_all()
+
     def update_mentions(self):
         """Show the @ button only when mentions are turned on."""
         self._mention_button.set_visible(self._can_mention())

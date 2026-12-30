@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.0
+
+- Add new cards with the + buttons or Ctrl+N, choosing the board, column, people and tags
+- An unfinished new card is kept until you add it, clear it or quit
+
 ## 0.1.0
 
 First release.

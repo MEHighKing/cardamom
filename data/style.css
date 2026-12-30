@@ -50,3 +50,5 @@
 .step-row { min-height: 34px; }
 
 .read-only { border-radius: 99px; padding: 0 12px; }
+
+.column-add { min-width: 24px; min-height: 24px; padding: 0; margin: -4px -6px -4px 0; }

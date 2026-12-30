@@ -11,6 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlsplit
 
 TOKEN = "ab+c/d==--9f"
+BOARDS = {"b1": "Editorial", "b2": "Website", "b3": "Videos"}
 PEOPLE = ["Maya Iyer", "Leo Hart", "Noor Aziz", "Sam Okoro"]
 
 
@@ -43,7 +44,7 @@ def build(base):
     }
     people = [{**user(name), "role": "member", "active": True} for name in PEOPLE]
     data = {"columns": columns, "cards": {}, "comments": {}, "people": people, 
-            "tags": ["design", "gnome", "list", "review", "tutorial"], "next": 100, "events": 0, "feed": [], "log": []}
+            "tags": ["design", "gnome", "list", "review", "tutorial"], "next": 100, "events": 0, "feed": [], "keys": {}, "fail_create": 0, "log": []}
     for place, items in cards.items():
         for item in items:
             item.update(place=place, steps=[], creator=people[1], image_url=None,
@@ -164,6 +165,25 @@ class Handler(BaseHTTPRequestHandler):
 
     def apply(self, method, path, body):
         data = self.server.data
+        if created := re.fullmatch(r"/1/boards/(\w+)/cards\.json", path):
+            if data["fail_create"]:
+                data["fail_create"] -= 1
+                return 500, {}
+            data["log"].append((method, path, body))
+            key = self.headers.get("Idempotency-Key")
+            if key not in data["keys"]:
+                number = max(data["cards"]) + 1
+                data["keys"][key] = number
+                data["events"] += 1
+                now = datetime.now(timezone.utc).isoformat()
+                data["cards"][number] = {
+                    "id": f"c{number}", "number": number, "tags": [], "golden": False,
+                    "has_attachments": False, "last_active_at": now, "created_at": now,
+                    "url": f"/1/cards/{number}", "assignees": [], "place": "maybe", "steps": [],
+                    "creator": data["people"][0], "image_url": None, "has_more_assignees": False,
+                    "board": {"id": created[1], "name": BOARDS[created[1]]}, **body["card"]}
+                data["comments"][number] = []
+            return 201, self.show_card(data["cards"][data["keys"][key]])
         match = re.fullmatch(r"/1/cards/(\d+)(?:/(\w+)(?:/(\w+))?)?\.json", path)
         if not match or int(match[1]) not in data["cards"]:
             return 404, {}
@@ -222,10 +242,11 @@ class Handler(BaseHTTPRequestHandler):
                                                   "user": data["people"][0]}]})
         if path == "/1/boards":
             return self.reply(200, [{"id": i, "name": n, "url": f"{base}/1/boards/{i}"} for i, n in
-                                    (("b1", "Editorial"), ("b2", "Website"), ("b3", "Videos"))])
-        if path == "/1/boards/b1":
-            return self.reply(200, {"id": "b1", "all_access": False,
-                                    "user_ids": [p["id"] for p in data["people"][:3]]})
+                                    BOARDS.items()])
+        if match := re.fullmatch(r"/1/boards/(b\d)", path):
+            count = 3 if match[1] == "b1" else 2
+            return self.reply(200, {"id": match[1], "all_access": False,
+                                    "user_ids": [p["id"] for p in data["people"][:count]]})
         if path == "/1/activities":
             if "board_ids[]" in query:
                 return self.reply(200, [{"id": f"e{data['events']}"}])
@@ -266,10 +287,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200, [self.show_card(c) for c in data["cards"].values()
                                         if c["place"] not in ("closed", "not_now")
                                         and who in [p["id"] for p in c["assignees"]]])
+            board = query["board_ids[]"][0] if "board_ids[]" in query else path.split("/")[3]
             key = query["indexed_by"][0] if "indexed_by" in query else path.split("/")[-2]
-            items, size = [self.show_card(c) for c in data["cards"].values() if c["place"] == key], 8
+            items, size = [self.show_card(c) for c in data["cards"].values() if c["place"] == key and c["board"]["id"] == board], 8
             more = len(items) > page * size
-            link = [("Link", f'<{base}{url.path}?indexed_by={key}&page={page + 1}>; rel="next"')] if more else []
+            link = [("Link", f'<{base}{url.path}?board_ids[]={board}&indexed_by={key}&page={page + 1}>; rel="next"')] if more else []
             return self.reply(200, items[(page - 1) * size:page * size], link)
         self.reply(404, {})
 

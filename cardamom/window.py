@@ -8,6 +8,7 @@ from .assigned import assigned_to_me, newest, wording
 from .board import BoardView
 from .login import LoginPage
 from .mytasks import DEFAULT_COLUMN, build_menu
+from .newcard import NewCardDialog
 from .notify import Notifier
 from .panel import CardPanel
 from .richview import Images
@@ -49,6 +50,7 @@ class Window(Adw.ApplicationWindow):
             icon_folder / "hicolor" / "scalable" / "apps" / f"{APP_ID}.svg")
         self._wanted_card = None  # open this one when its board has loaded
         self._panel = None
+        self._boards = []
         self._drafts = {}  # unsent text by (account, card number)
         self._busy = False
         self._stale = False
@@ -80,6 +82,7 @@ class Window(Adw.ApplicationWindow):
         for name, callback, keys in (
                 ("refresh", lambda *_: self.refresh(), ["<Control>r", "F5"]),
                 ("sidebar", self._toggle_sidebar, ["F9"]),
+                ("new-card", lambda *_: self._new_card(), ["<Control>n"]),
                 ("open-board", self._open_board, ["<Control>o"]),
                 ("preferences", self._show_preferences, ["<Control>comma"]),
                 ("close-card", lambda *_: self._close_panel(), []),
@@ -116,12 +119,20 @@ class Window(Adw.ApplicationWindow):
         if self._client:
             self._client.read_only = read_only
             self._read_only_button.set_visible(read_only)
+        self._update_new_card()
+        if self._view:
+            self._view.update_read_only()
         if self._panel:
             self._panel.update_read_only()
 
     def _set_signed_in(self, signed_in):
         for name in ("refresh", "sidebar", "open-board", "close-card", "read-only", "sign-out"):
             self.lookup_action(name).set_enabled(signed_in)
+        self._update_new_card()
+
+    def _update_new_card(self):
+        self.lookup_action("new-card").set_enabled(
+            self._client is not None and not self._read_only() and bool(self._boards))
 
     # -- signing in and out ----------------------------------------------
 
@@ -220,6 +231,9 @@ class Window(Adw.ApplicationWindow):
             icon_name="sidebar-show-symbolic", active=True, tooltip_text="Show Boards")
         header.pack_start(self._sidebar_button)
 
+        header.pack_start(Gtk.Button(icon_name="list-add-symbolic", action_name="win.new-card",
+                                     tooltip_text="New Card (Ctrl+N)"))
+
         self._title = Adw.WindowTitle(title=APP_NAME)
         header.set_title_widget(self._title)
 
@@ -304,6 +318,8 @@ class Window(Adw.ApplicationWindow):
             self._generation += 1
             self._busy = False
             self._board_list.remove_all()
+            self._boards = []
+            self._update_new_card()
             self._my_cards = None
             self._load_tasks()
             self._load_boards()
@@ -312,6 +328,8 @@ class Window(Adw.ApplicationWindow):
         slug = self._account["slug"]
 
         def done(boards):
+            self._boards = boards
+            self._update_new_card()
             self._board_list.remove_all()
             for board in boards:
                 self._board_list.append(BoardRow(board))
@@ -341,7 +359,7 @@ class Window(Adw.ApplicationWindow):
         if self._view:
             GLib.timeout_add(100, lambda old=self._view: dismantle(old))
         self._view = BoardView(self._client, self._account["slug"], board, self._images,
-                               self._open_card, self._failed)
+                               self._open_card, self._failed, self._new_card)
         self._content.set_child(Gtk.Spinner(spinning=True, width_request=36, height_request=36,
                                             halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER))
         self.refresh()
@@ -481,7 +499,7 @@ class Window(Adw.ApplicationWindow):
     def _really_close(self):
         unsent = [number for (_slug, number), drafts in self._drafts.items() if drafts]
         if unsent and not self._closing:
-            cards = ", ".join(f"#{number}" for number in unsent)
+            cards = ", ".join("a new card" if number == "new" else f"#{number}" for number in unsent)
             dialog = Adw.AlertDialog(heading="Discard Unsaved Text?",
                                      body=f"You have text you haven’t saved on {cards}.")
             dialog.add_response("cancel", "Cancel")
@@ -671,6 +689,8 @@ class Window(Adw.ApplicationWindow):
         slug, current = self._account["slug"], self._view
 
         def done(boards):
+            self._boards = boards
+            self._update_new_card()
             if self._view is current and not self._board_list.get_first_child():
                 for board in boards:
                     row = BoardRow(board)
@@ -766,6 +786,28 @@ class Window(Adw.ApplicationWindow):
         dialog.present(self)
 
     # -- small helpers ----------------------------------------------------
+
+    def _new_card(self, column_id=None):
+        if not self._view or not self.lookup_action("new-card").get_enabled() or (
+                self.get_visible_dialog()):
+            return
+        slug = self._account["slug"]
+        dialog = NewCardDialog(
+            self._client, slug, self._boards, self._view.board, column_id, self._images,
+            self._drafts.setdefault((slug, "new"), {}), self._launch)
+        dialog.connect("created", self._on_created)
+        dialog.connect("signed-out", lambda _d: self._failed(SignedOut()))
+        dialog.present(self)
+
+    def _on_created(self, _dialog, card, missed):
+        text = f"Added card #{card['number']}"
+        if missed:
+            text += f", but its {missed} couldn’t be set"
+        toast = Adw.Toast(title=text, button_label="Open", timeout=8)
+        toast.connect("button-clicked", lambda _t: self._open_task(card))
+        self._toasts.add_toast(toast)
+        self.refresh(panel=False)
+        self._load_tasks()
 
     def _open_card(self, card):
         number = card["number"]

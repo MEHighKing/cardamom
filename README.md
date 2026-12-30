@@ -10,6 +10,8 @@ Cardamom starts in **read-only mode**: you can look at everything and change not
 
 Click a card to open it in the side panel. With editing allowed, you can edit its title and description, move it between columns, assign people, change tags, tick off steps, and write comments.
 
+To add a card, click **+** at the top of a column or press Ctrl+N. You can choose its board, column, people and tags before adding it.
+
 Descriptions and comments are edited as Markdown. Anything Markdown can't show, such as a table or an image, appears as a chip like `[[Table]]` and is saved back exactly as it was.
 
 ## Install
@@ -73,11 +75,12 @@ Then start Cardamom, turn on "Self-hosted server", enter `http://127.0.0.1:8099`
 
 | Keys | Action |
 |---|---|
+| Ctrl+N | New card |
 | Ctrl+R or F5 | Refresh |
 | F9 | Show or hide the board list |
 | Ctrl+O | Open the board in your browser |
 | Esc | Close the card (unsaved text is kept until you quit) |
-| Ctrl+Enter | Save the description or post the comment |
+| Ctrl+Enter | Save the description, post the comment or add the card |
 | Ctrl+B, Ctrl+I, Ctrl+K | Bold, italic, link |
 | Ctrl+, | Preferences |
 | Ctrl+Q | Quit, even when the tray is on |

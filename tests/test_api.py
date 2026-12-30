@@ -123,6 +123,7 @@ class ChangesTest(unittest.TestCase):
         self.client.read_only = True
         c = self.client
         for change in (
+                lambda: c.create_card("/1", "b1", "x", "", "k"),
                 lambda: c.update_card("/1", 46, title="x"), lambda: c.move_card("/1", 46, "closed"),
                 lambda: c.move_card("/1", 46, "maybe"), lambda: c.move_card("/1", 46, "e"),
                 lambda: c.move_card("/1", 46, "not_now"), lambda: c.move_card("/1", 36, "e"),
@@ -136,6 +137,12 @@ class ChangesTest(unittest.TestCase):
             with self.assertRaises(ApiError):
                 change()
         self.assertEqual(self.data["log"], [])
+
+    def test_new_card(self):
+        card = self.client.create_card("/1", "b2", "Hello", "<p>There</p>", "k")
+        self.assertEqual((card["title"], card["description"], card["board"]["id"]), ("Hello", "There", "b2"))
+        again = self.client.create_card("/1", "b2", "Hello", "<p>There</p>", "k")
+        self.assertEqual(again["number"], card["number"], "a retry must not add it twice")
 
     def test_renaming_a_step_someone_else_changed(self):
         with self.assertRaises(ApiError):
