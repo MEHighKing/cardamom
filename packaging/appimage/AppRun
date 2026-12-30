@@ -1,0 +1,6 @@
+#!/bin/sh
+# Start the bundled Python. start.py then puts the environment back as it was.
+here=$(dirname "$(readlink -f "$0")")
+export CARDAMOM_BUNDLE="$here/usr"
+exec env PYTHONHOME="$here/usr" PYTHONNOUSERSITE=1 PYTHONSAFEPATH=1 PYTHONDONTWRITEBYTECODE=1 \
+  "$here/usr/bin/python3" "$here/usr/share/cardamom/start.py" "$@"

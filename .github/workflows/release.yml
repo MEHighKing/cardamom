@@ -1,0 +1,118 @@
+# Tests every push to main. A tag such as v1.2.3 also publishes a .deb and an AppImage under Releases.
+name: Test and release
+
+on:
+  push:
+    branches: [main]
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check that the tag matches the version
+        if: github.ref_type == 'tag'
+        env:
+          TAG: ${{ github.ref_name }}
+        run: python3 packaging/check-version.py "$TAG"
+
+      - name: Install what the tests need
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            adwaita-icon-theme appstream dbus-x11 desktop-file-utils gir1.2-adw-1 \
+            gir1.2-secret-1 libglib2.0-bin librsvg2-common patchelf python3-gi python3-pil \
+            shared-mime-info squashfs-tools webp-pixbuf-loader xauth xvfb
+
+      - name: Test
+        env:
+          GSK_RENDERER: cairo
+        run: |
+          xvfb-run -a dbus-run-session /usr/bin/python3 -m unittest discover tests
+          desktop-file-validate data/*.desktop
+          appstreamcli validate --no-net data/*.metainfo.xml
+
+      - name: Build the packages
+        run: |
+          packaging/build-deb.sh
+          /usr/bin/python3 packaging/build-appimage.py
+
+      - name: Install the .deb and start the app
+        env:
+          GSK_RENDERER: cairo
+        run: |
+          sudo apt-get install -y ./dist/*.deb
+          # It should still be running when the time is up (124), not have crashed.
+          code=0
+          xvfb-run -a dbus-run-session timeout 10 cardamom || code=$?
+          test "$code" = 124
+          sudo apt-get remove -y cardamom
+          test ! -e /usr/share/cardamom
+
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: packages
+          path: |
+            dist/*.deb
+            dist/*.AppImage
+          if-no-files-found: error
+
+  appimage:
+    name: AppImage on ${{ matrix.system }}
+    needs: package
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        system: ["fedora:latest", "archlinux:latest", "debian:13"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: packages
+          path: dist
+      - run: packaging/appimage/test-in-container.sh "${{ matrix.system }}"
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: [package, appimage]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: packages
+          path: dist
+
+      - name: Publish
+        run: |
+          python3 packaging/check-version.py "$TAG" > notes.md
+          (cd dist && sha256sum -- *.deb *.AppImage > SHA256SUMS)
+          # A tag made on GitHub's Releases page arrives with its release already there.
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" --clobber dist/*
+            gh release edit "$TAG" --title "Cardamom ${TAG#v}" --notes-file notes.md
+          else
+            gh release create "$TAG" --verify-tag --title "Cardamom ${TAG#v}" --notes-file notes.md dist/*
+          fi

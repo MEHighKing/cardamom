@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Cardamom
+GenericName=Kanban Board
+Comment=Work with your Fizzy boards
+Exec=cardamom
+Icon=io.github.MEHighKing.Cardamom
+Terminal=false
+Categories=GTK;GNOME;Office;ProjectManagement;
+Keywords=kanban;board;cards;tasks;
+StartupNotify=true

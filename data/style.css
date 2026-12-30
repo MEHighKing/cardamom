@@ -1,0 +1,52 @@
+/* Layout and shape. Colours come from cardamom/colors.py. */
+.board { padding: 12px 18px 18px; }
+
+.column-header {
+  border-radius: 14px;
+  padding: 9px 14px;
+  font-weight: 700;
+}
+.column-count { font-weight: 600; opacity: .8; font-feature-settings: "tnum"; }
+
+.card-list, .card-list > row { background: none; }
+.card-list > row { padding: 0; margin: 0 4px 10px; border-radius: 16px; outline-offset: 2px; }
+.card-list > row:hover, .card-list > row:active { background: none; }
+
+.card-list .card {
+  border-radius: 16px;
+  padding: 13px 15px;
+  box-shadow: 0 1px 2px alpha(black, .16), 0 1px 4px 1px alpha(black, .07);
+  transition: box-shadow 160ms ease-out, background-color 160ms ease-out;
+}
+.card-list .card:hover {
+  box-shadow: 0 2px 4px alpha(black, .18), 0 4px 12px 2px alpha(black, .10);
+}
+.card-title { font-weight: 700; font-size: 1.05em; }
+.card-number { font-size: .86em; font-weight: 700; font-feature-settings: "tnum"; }
+.card-excerpt, .card-age { font-size: .88em; opacity: .75; }
+.chip { border-radius: 99px; padding: 2px 10px; font-size: .82em; font-weight: 600; }
+.golden { color: #c88800; }
+.dark .golden { color: #f8c84a; }
+
+.code-entry { font-size: 1.4em; font-weight: 700; letter-spacing: 6px; }
+
+/* Side panel */
+.card-panel headerbar { background: none; box-shadow: none; }
+.editor {
+  border-radius: 12px;
+  background-color: @view_bg_color;
+  box-shadow: 0 0 0 1px alpha(currentColor, .14), 0 1px 3px alpha(black, .08);
+}
+.editor:focus-within { box-shadow: 0 0 0 2px @accent_color; }
+.editor textview, .editor textview > text { background: none; border-radius: 12px; }
+.editor-bar { padding: 4px; border-bottom: 1px solid alpha(currentColor, .1); }
+.editor-bar button { min-height: 28px; padding: 0 7px; }
+
+.quote { border-left: 3px solid alpha(currentColor, .25); padding-left: 12px; }
+.code-block { border-radius: 10px; background-color: alpha(currentColor, .07); }
+.rich-image { border-radius: 10px; }
+.image-button { padding: 0; border-radius: 10px; }
+.table-cell { padding: 6px 10px; border: 1px solid alpha(currentColor, .15); }
+.step-row { min-height: 34px; }
+
+.read-only { border-radius: 99px; padding: 0 12px; }
