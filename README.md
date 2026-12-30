@@ -35,6 +35,10 @@ The AppImage runs on most 64-bit Intel and AMD systems from 2024 or later. It is
 
 If it complains about FUSE, add `--appimage-extract-and-run`. To get it in your app menu, use a tool such as Gear Lever.
 
+### Updates
+
+Choose **Check for Updates…** in the main menu. If there's a newer version, **Download** opens its page on GitHub. Cardamom only checks when you ask it to.
+
 ## Run it without installing
 
 You need GTK 4.14+, libadwaita 1.5+, PyGObject and libsecret.

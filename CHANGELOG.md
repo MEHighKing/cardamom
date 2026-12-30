@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.0
+
+- Check for Updates in the main menu, with a link to the download page when there is a newer version
+
 ## 0.2.1
 
 - Fix New Card staying greyed out in the tray menu on GNOME and KDE

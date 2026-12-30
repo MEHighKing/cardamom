@@ -258,6 +258,7 @@ class Window(Adw.ApplicationWindow):
         rest = Gio.Menu()
         rest.append("Preferences", "win.preferences")
         rest.append("Sign Out…", "win.sign-out")
+        rest.append("Check for Updates…", "app.updates")
         rest.append(f"About {APP_NAME}", "app.about")
         menu.append_section(None, rest)
         header.pack_end(Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=menu,
