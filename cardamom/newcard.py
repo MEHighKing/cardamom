@@ -56,7 +56,7 @@ class NewCardDialog(Adw.Dialog):
         self._load_board()
         self._update()
         self._shown = False
-        self.connect("notify::root", self._on_root)
+        self._watch = self.connect("notify::root", self._on_root)
         self.set_focus(self._title)
 
     def _build(self, images, launch):
@@ -302,8 +302,13 @@ class NewCardDialog(Adw.Dialog):
         def release():
             if self._saving:
                 return GLib.SOURCE_CONTINUE  # its answer still needs somewhere to go
-            self._loads += 1
+            # The form and its fields refer to each other, which would keep them all
+            # in memory for good, so let go of everything.
+            self.disconnect(self._watch)
             dismantle(self._form)
+            self.set_child(None)
+            self.__dict__.clear()
+            self._loads = None  # an answer still on its way is ignored
             return GLib.SOURCE_REMOVE
 
         GLib.timeout_add(500, release)
