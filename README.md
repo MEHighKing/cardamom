@@ -55,7 +55,9 @@ Mentioning people with `@` is turned off to begin with, because it uses a page t
 
 ## Tray
 
-Turn on **Keep running in the tray** in Preferences. Closing the window then hides Cardamom, and the tray icon lists the cards assigned to you. Cards in one column, "Working" unless you change it, come first.
+Turn on **Keep running in the tray** in Preferences. Closing the window then hides Cardamom, and the tray icon lists the cards assigned to you. Choose **New Card…** there to add a card from a small form, without opening the whole app.
+
+Cards in one column, "Working" unless you change it, come first.
 
 KDE Plasma and most desktops show tray icons. GNOME needs the AppIndicator extension, which Ubuntu includes. Without a tray, closing the window quits as usual.
 

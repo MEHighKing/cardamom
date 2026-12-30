@@ -16,8 +16,11 @@ def split(cards, column):
     return chosen, others
 
 
-def build_menu(cards, column, open_card, open_window, quit_app, note=""):
-    """Return (menu items, tooltip). `cards` is None until they've been loaded."""
+def build_menu(cards, column, open_card, open_window, quit_app, note="", new_card=None):
+    """Return (menu items, tooltip). `cards` is None until they've been loaded.
+
+    `new_card` is a menu item, or None while signed out.
+    """
     items = []
     if cards is None:
         summary = note or "Loading your tasks…"
@@ -33,7 +36,10 @@ def build_menu(cards, column, open_card, open_window, quit_app, note=""):
                                   children=_lines(others, open_card, with_column=True)))
         if note:
             items.append(MenuItem(note, key="note"))
-    items += [MenuItem(), MenuItem("Open Cardamom", open_window), MenuItem("Quit", quit_app)]
+    items.append(MenuItem())
+    if new_card:
+        items.append(new_card)
+    items += [MenuItem("Open Cardamom", open_window), MenuItem("Quit", quit_app)]
     return items, summary
 
 

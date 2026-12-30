@@ -15,11 +15,15 @@ FIRST_COLUMN = ("maybe", "Maybe?")
 
 class NewCardDialog(Adw.Dialog):
     __gsignals__ = {"created": (GObject.SignalFlags.RUN_FIRST, None, (object, str)),
-                    "signed-out": (GObject.SignalFlags.RUN_FIRST, None, ())}
+                    "signed-out": (GObject.SignalFlags.RUN_FIRST, None, ()),
+                    "gone": (GObject.SignalFlags.RUN_FIRST, None, ())}
 
-    def __init__(self, client, slug, boards, board, column_id, images, drafts, launch):
-        super().__init__(title="New Card", content_width=560, follows_content_size=False,
-                         content_height=640)
+    def __init__(self, client, slug, boards, board, column_id, images, drafts, launch,
+                 compact=False):
+        """`compact` is the smaller one the tray opens, in a window of its own."""
+        super().__init__(title="New Card", follows_content_size=False,
+                         content_width=420 if compact else 560,
+                         content_height=500 if compact else 640)
         self._client = client
         self._slug = slug
         self._boards = boards
@@ -34,6 +38,7 @@ class NewCardDialog(Adw.Dialog):
         self._saving = False
         self._quiet = True
 
+        self.compact = compact
         self._build(images, launch)
         draft = drafts.get("new")
         if draft:
@@ -50,7 +55,8 @@ class NewCardDialog(Adw.Dialog):
         self._show_choices()
         self._load_board()
         self._update()
-        self.connect("closed", self._on_closed)
+        self._shown = False
+        self.connect("notify::root", self._on_root)
         self.set_focus(self._title)
 
     def _build(self, images, launch):
@@ -74,7 +80,8 @@ class NewCardDialog(Adw.Dialog):
         self._title.connect("activate", lambda _e: self._editor.focus())
         self._editor = Editor(
             lambda: self._client.mentionable(self._slug, self._board["id"]),
-            lambda: self._client.mentions, images, self._client.server, launch, "Description", 150)
+            lambda: self._client.mentions, images, self._client.server, launch, "Description",
+            90 if self.compact else 150)
         self._editor.connect("changed", self._on_edit)
         self._editor.connect("submit", self._create)
 
@@ -207,6 +214,10 @@ class NewCardDialog(Adw.Dialog):
         self._add.set_sensitive(bool(
             self._title.get_text().strip() and self._loaded and not self._saving))
 
+    @property
+    def saving(self):
+        return self._saving
+
     def _start_over(self, *_args):
         self._people, self._tags = {}, set()
         self._title.set_text("")
@@ -278,7 +289,16 @@ class NewCardDialog(Adw.Dialog):
         self._banner.set_title(GLib.markup_escape_text(tasks.explain(error)))
         self._banner.set_revealed(True)
 
-    def _on_closed(self, _dialog):
+    def _on_root(self, *_args):
+        # "closed" isn't sent when the form has a window of its own, so watch for it leaving.
+        if self.get_root():
+            self._shown = True
+        elif self._shown:
+            self._shown = False
+            self.emit("gone")
+            self._release()
+
+    def _release(self):
         def release():
             if self._saving:
                 return GLib.SOURCE_CONTINUE  # its answer still needs somewhere to go

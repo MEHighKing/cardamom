@@ -4,6 +4,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
 from cardamom.mytasks import build_menu, split  # noqa: E402
+from cardamom.tray import MenuItem  # noqa: E402
 
 
 def card(number, column, title="Card", board="Editorial"):
@@ -29,6 +30,8 @@ class TasksTest(unittest.TestCase):
         self.assertEqual([i.label for i in items],
                          ["1 task in Working", "One line  ·  Editorial", "Also assigned to you (1)",
                           "", "Open Cardamom", "Quit"])
+        full, _tip = build_menu([], "Working", None, None, None, new_card=MenuItem("New Card…"))
+        self.assertEqual([i.label for i in full[-3:]], ["New Card…", "Open Cardamom", "Quit"])
         self.assertEqual(items[2].children[0].label, "Card  ·  Editorial, Editing")
         items[1].action()
         self.assertEqual(self.opened[0]["id"], "c1")

@@ -12,7 +12,7 @@ from .newcard import NewCardDialog
 from .notify import Notifier
 from .panel import CardPanel
 from .richview import Images
-from .tray import Tray
+from .tray import MenuItem, Tray
 from .widgets import dismantle
 
 CHECK_SECONDS = 30  # ask whether anything happened on the board
@@ -51,6 +51,7 @@ class Window(Adw.ApplicationWindow):
         self._wanted_card = None  # open this one when its board has loaded
         self._panel = None
         self._boards = []
+        self._new_dialog = None
         self._drafts = {}  # unsent text by (account, card number)
         self._busy = False
         self._stale = False
@@ -133,6 +134,7 @@ class Window(Adw.ApplicationWindow):
     def _update_new_card(self):
         self.lookup_action("new-card").set_enabled(
             self._client is not None and not self._read_only() and bool(self._boards))
+        self._update_menu()
 
     # -- signing in and out ----------------------------------------------
 
@@ -141,7 +143,10 @@ class Window(Adw.ApplicationWindow):
             self._release(self._panel)
         self._generation += 1
         self._busy = False
+        if self._new_dialog:
+            self._new_dialog.force_close()
         self._client = self._view = self._account = self._panel = None
+        self._boards = []
         self._set_signed_in(False)
         self._my_cards = None
         self._tasks_note = "Sign in to see your tasks"
@@ -510,6 +515,8 @@ class Window(Adw.ApplicationWindow):
             dialog.connect("response::cancel", self._stay)
             dialog.present(self)
             return True
+        if self._new_dialog:
+            self._new_dialog.force_close()  # its own window would keep the app running
         GLib.source_remove(self._timer)
         self._notifier.close()
         if self._tray:
@@ -668,7 +675,31 @@ class Window(Adw.ApplicationWindow):
         if self._tray:
             self._tray.set_menu(*build_menu(
                 self._my_cards, self._settings.get("tray_column") or DEFAULT_COLUMN,
-                self._open_task, self.come_back, self.quit, self._tasks_note))
+                self._open_task, self.come_back, self.quit, self._tasks_note,
+                self._new_card_item()))
+
+    def _new_card_item(self):
+        if not self._client:
+            return None
+        label, action = "New Card…", self._new_card_from_tray
+        if self._read_only():
+            label, action = "New Card… (read-only mode is on)", None
+        elif not self._boards:
+            action = None
+        return MenuItem(label, action, key="new-card")
+
+    def _new_card_from_tray(self):
+        """Just the form, in a small window. Cardamom itself stays where it is."""
+        if not self.lookup_action("new-card").get_enabled():
+            return
+        if self._new_dialog and not self._new_dialog.compact and not self._new_dialog.saving:
+            old, self._new_dialog = self._new_dialog, None
+            old.force_close()  # its text is kept, and moves to the small form
+        if self._new_dialog:
+            return self._new_dialog.get_root().present()
+        wanted = self._settings.get("board")
+        board = next((b for b in self._boards if b["id"] == wanted), self._boards[0])
+        self._show_new_card(board, None, compact=True)
 
     def _open_task(self, card):
         """Show a card picked in the tray, on whichever board it lives."""
@@ -791,13 +822,29 @@ class Window(Adw.ApplicationWindow):
         if not self._view or not self.lookup_action("new-card").get_enabled() or (
                 self.get_visible_dialog()):
             return
+        if self._new_dialog:
+            return self._new_dialog.get_root().present()
+        self._show_new_card(self._view.board, column_id)
+
+    def _show_new_card(self, board, column_id, compact=False):
         slug = self._account["slug"]
         dialog = NewCardDialog(
-            self._client, slug, self._boards, self._view.board, column_id, self._images,
-            self._drafts.setdefault((slug, "new"), {}), self._launch)
+            self._client, slug, self._boards, board, column_id, self._images,
+            self._drafts.setdefault((slug, "new"), {}), self._launch,
+            compact)
         dialog.connect("created", self._on_created)
-        dialog.connect("signed-out", lambda _d: self._failed(SignedOut()))
-        dialog.present(self)
+        dialog.connect("signed-out", self._on_new_card_signed_out)
+        dialog.connect("gone", self._on_new_card_gone)
+        self._new_dialog = dialog
+        dialog.present(None if compact else self)  # without a parent it's a window of its own
+
+    def _on_new_card_gone(self, dialog):
+        if self._new_dialog is dialog:
+            self._new_dialog = None
+
+    def _on_new_card_signed_out(self, _dialog):
+        self._failed(SignedOut())
+        self.present()  # to sign in again
 
     def _on_created(self, _dialog, card, missed):
         text = f"Added card #{card['number']}"
@@ -805,9 +852,17 @@ class Window(Adw.ApplicationWindow):
             text += f", but its {missed} couldn’t be set"
         toast = Adw.Toast(title=text, button_label="Open", timeout=8)
         toast.connect("button-clicked", lambda _t: self._open_task(card))
-        self._toasts.add_toast(toast)
-        self.refresh(panel=False)
         self._load_tasks()
+        if self.get_visible():
+            self._toasts.add_toast(toast)
+            self.refresh(panel=False)
+        elif missed:
+            # Nobody would see the toast, and part of the card needs another look.
+            dialog = Adw.AlertDialog(heading="Card Added, With Something Missing", body=text + ".")
+            dialog.add_response("close", "Close")
+            dialog.add_response("open", "Open Card")
+            dialog.connect("response::open", lambda *_a: self._open_task(card))
+            dialog.present(None)
 
     def _open_card(self, card):
         number = card["number"]
