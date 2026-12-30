@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.1
+
+- Fix New Card staying greyed out in the tray menu on GNOME and KDE
+
 ## 0.2.0
 
 - Add new cards with the + buttons or Ctrl+N, choosing the board, column, people and tags

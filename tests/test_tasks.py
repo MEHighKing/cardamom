@@ -25,7 +25,7 @@ class TasksTest(unittest.TestCase):
         self.assertEqual(split(cards, "")[0], [])
 
     def test_greyed_out_line_comes_back(self):
-        # KDE's panel only applies the properties it's sent, on top of the old ones.
+        # GNOME's and KDE's panels only apply the properties they're sent, on top of the old ones.
         shown = dict(MenuItem("New Card…", None, key="new-card").properties())
         self.assertFalse(shown["enabled"].unpack())
         shown.update(MenuItem("New Card…", print, key="new-card").properties())

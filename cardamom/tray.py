@@ -78,7 +78,7 @@ class MenuItem:
         if not self.label:
             return {"type": GLib.Variant("s", "separator")}
         # An underscore marks a shortcut letter, so a real one is doubled.
-        # "enabled" is always sent: KDE keeps a line's old state when it's left out,
+        # "enabled" is always sent: GNOME and KDE keep a line's old state without it,
         # so a line that was greyed out once would stay that way.
         found = {"label": GLib.Variant("s", self.label.replace("_", "__")),
                  "enabled": GLib.Variant("b", bool(self.children or self.action))}

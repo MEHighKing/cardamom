@@ -1,4 +1,4 @@
 APP_ID = "io.github.MEHighKing.Cardamom"
 APP_NAME = "Cardamom"
-VERSION = "0.2.0"
+VERSION = "0.2.1"
 DEFAULT_SERVER = "https://app.fizzy.do"
