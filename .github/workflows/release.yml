@@ -1,4 +1,4 @@
-# Tests every push to main. A tag such as v1.2.3 also publishes a .deb and an AppImage under Releases.
+# Tests every push to main, and once a month to catch trouble with newer systems. A tag such as v1.2.3 also publishes a .deb and an AppImage under Releases.
 name: Test and release
 
 on:
@@ -6,6 +6,8 @@ on:
     branches: [main]
     tags: ["v[0-9]+.[0-9]+.[0-9]+"]
   pull_request:
+  schedule:
+    - cron: "17 1 1 * *"
 
 permissions:
   contents: read
