@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Fix a comment or step not being added when it has the same text as the one you added just before
+
 ## 0.3.0
 
 - Check for Updates in the main menu, with a link to the download page when there is a newer version

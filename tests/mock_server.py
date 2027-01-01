@@ -215,10 +215,16 @@ class Handler(BaseHTTPRequestHandler):
             items = card["steps"] if part == "steps" else data["comments"][number]
             found = next((i for i in items if i["id"] == key), None)
             if method == "POST":
+                # A key that was already used gets the first answer again, and nothing is added.
+                sent = self.headers.get("Idempotency-Key")
+                if made := data["keys"].get((path, sent)):
+                    return (201 if any(i["id"] == made for i in items) else 404), {}
                 if part == "steps":
                     items.append({"id": f"n{data['next']}", "completed": False, **body["step"]})
                 else:
                     items.append(comment(f"n{data['next']}", data["people"][0], body["comment"]["body"]))
+                if sent:
+                    data["keys"][path, sent] = items[-1]["id"]
                 return 201, {}
             if not found:
                 return 404, {}

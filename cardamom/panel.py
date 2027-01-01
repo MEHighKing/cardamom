@@ -496,6 +496,7 @@ class CardPanel(Adw.Bin):
         entry.set_sensitive(False)
 
         def done(_result):
+            self._keys.pop("step", None)  # it's saved, so the same text again is a new step
             entry.set_sensitive(True)
             entry.set_text("")
             entry.grab_focus()
@@ -629,6 +630,7 @@ class CardPanel(Adw.Bin):
         self._composer.set_sensitive(False)
 
         def done(_result):
+            self._keys.pop("comment", None)  # it's saved, so the same text again is a new comment
             self._composer.set_sensitive(True)
             self._composer.set_content("")
 
