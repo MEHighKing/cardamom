@@ -30,6 +30,7 @@ jobs:
       - name: Install what the tests need
         run: |
           sudo apt-get update
+          sudo apt-get upgrade -y  # the AppImage bundles libraries that are already installed here
           sudo apt-get install -y --no-install-recommends \
             adwaita-icon-theme appstream dbus-x11 desktop-file-utils gir1.2-adw-1 \
             gir1.2-secret-1 libglib2.0-bin librsvg2-common patchelf python3-gi python3-pil \
